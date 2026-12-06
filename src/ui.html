@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>kliptara local studio</title>
+  <script src="https://cdn.tailwindcss.com?v=3.4.17"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Outlined" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+  </style>
+</head>
+<body class="bg-zinc-950 text-zinc-100 min-h-screen flex flex-col items-center justify-center p-4 sm:p-8">
+
+  <main class="w-full max-w-2xl bg-zinc-900/90 border border-zinc-800 rounded-2xl p-6 sm:p-8 shadow-xl">
+    <!-- header -->
+    <div class="flex items-center justify-between pb-5 mb-6 border-b border-zinc-800">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-zinc-800 flex items-center justify-center text-zinc-200">
+          <span class="material-icons-outlined">movie_filter</span>
+        </div>
+        <div>
+          <h1 class="text-base font-semibold tracking-tight text-zinc-100">kliptara local studio</h1>
+          <p class="text-xs text-zinc-400">downtik v1.3.0 &bull; fps patcher &bull; kromalab hdr/sdr</p>
+        </div>
+      </div>
+      <div id="serverBadge" class="flex items-center gap-1.5 text-xs text-zinc-400 bg-zinc-800/80 px-3 py-1.5 rounded-lg">
+        <span id="statusDot" class="w-2 h-2 rounded-full bg-amber-500"></span>
+        <span id="statusLabel">checking :3000...</span>
+      </div>
+    </div>
+
+    <!-- pilih mode -->
+    <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 mb-5">
+      <button type="button" data-mode="dl_video" class="mode-btn active flex flex-col items-start p-3 rounded-xl border border-zinc-700 bg-zinc-800 text-left transition">
+        <span class="material-icons-outlined text-lg mb-1 text-zinc-200">download</span>
+        <span class="text-xs font-medium text-zinc-100">download sosmed</span>
+        <span class="text-[11px] text-zinc-400">video / slide</span>
+      </button>
+      <button type="button" data-mode="dl_patch" class="mode-btn flex flex-col items-start p-3 rounded-xl border border-zinc-800 bg-zinc-950/60 hover:bg-zinc-800/60 text-left transition">
+        <span class="material-icons-outlined text-lg mb-1 text-zinc-400">speed</span>
+        <span class="text-xs font-medium text-zinc-200">url + patch fps</span>
+        <span class="text-[11px] text-zinc-500">60 / 120 fps</span>
+      </button>
+      <button type="button" data-mode="dl_hdr" class="mode-btn flex flex-col items-start p-3 rounded-xl border border-zinc-800 bg-zinc-950/60 hover:bg-zinc-800/60 text-left transition">
+        <span class="material-icons-outlined text-lg mb-1 text-zinc-400">hdr_on</span>
+        <span class="text-xs font-medium text-zinc-200">url + kromalab</span>
+        <span class="text-[11px] text-zinc-500">hdr &lt;-&gt; sdr</span>
+      </button>
+      <button type="button" data-mode="yt_mp3" class="mode-btn flex flex-col items-start p-3 rounded-xl border border-zinc-800 bg-zinc-950/60 hover:bg-zinc-800/60 text-left transition">
+        <span class="material-icons-outlined text-lg mb-1 text-zinc-400">audiotrack</span>
+        <span class="text-xs font-medium text-zinc-200">youtube mp3</span>
+        <span class="text-[11px] text-zinc-500">320kbps audio</span>
+      </button>
+      <button type="button" data-mode="patch_local" class="mode-btn flex flex-col items-start p-3 rounded-xl border border-zinc-800 bg-zinc-950/60 hover:bg-zinc-800/60 text-left transition">
+        <span class="material-icons-outlined text-lg mb-1 text-zinc-400">video_file</span>
+        <span class="text-xs font-medium text-zinc-200">patch file lokal</span>
+        <span class="text-[11px] text-zinc-500">upload mp4</span>
+      </button>
+      <button type="button" data-mode="hdr_local" class="mode-btn flex flex-col items-start p-3 rounded-xl border border-zinc-800 bg-zinc-950/60 hover:bg-zinc-800/60 text-left transition">
+        <span class="material-icons-outlined text-lg mb-1 text-zinc-400">tonality</span>
+        <span class="text-xs font-medium text-zinc-200">kromalab file lokal</span>
+        <span class="text-[11px] text-zinc-500">upload mp4</span>
+      </button>
+    </div>
+
+    <!-- form input -->
+    <form id="taskForm" class="space-y-4">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div id="platformWrap">
+          <label class="block text-xs text-zinc-400 mb-1.5">platform</label>
+          <select id="platformSelect" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm text-zinc-100 focus:outline-none focus:border-zinc-600">
+            <option value="tiktok">tiktok</option>
+            <option value="instagram">instagram</option>
+            <option value="x">x / twitter</option>
+            <option value="facebook">facebook</option>
+            <option value="threads">threads</option>
+            <option value="youtube">youtube</option>
+            <option value="resolve">auto-resolve</option>
+          </select>
+        </div>
+
+        <div id="fpsWrap" class="hidden">
+          <label class="block text-xs text-zinc-400 mb-1.5">target frame-rate</label>
+          <select id="fpsSelect" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm text-zinc-100 focus:outline-none focus:border-zinc-600">
+            <option value="60">60 fps (smooth)</option>
+            <option value="120">120 fps (ultra)</option>
+          </select>
+        </div>
+
+        <div id="hdrModeWrap" class="hidden">
+          <label class="block text-xs text-zinc-400 mb-1.5">mode kromalab</label>
+          <select id="hdrModeSelect" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm text-zinc-100 focus:outline-none focus:border-zinc-600">
+            <option value="sdr-to-hdr">sdr ke hdr (bt.2020 pq 1000 nits)</option>
+            <option value="hdr-to-sdr">hdr ke sdr (bt.709 anti silau)</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="urlWrap">
+        <label class="block text-xs text-zinc-400 mb-1.5">tautan media</label>
+        <div class="flex gap-2">
+          <input id="urlInput" type="url" placeholder="https://vt.tiktok.com/..." class="flex-1 bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-zinc-600">
+          <button type="submit" class="bg-zinc-100 hover:bg-white text-zinc-950 font-medium text-sm px-5 py-2.5 rounded-xl flex items-center gap-1.5 transition">
+            <span class="material-icons-outlined text-base">bolt</span>
+            <span>proses</span>
+          </button>
+        </div>
+      </div>
+
+      <div id="fileWrap" class="hidden">
+        <label class="block text-xs text-zinc-400 mb-1.5">pilih file video lokal (maks 500mb)</label>
+        <div class="flex gap-2">
+          <input id="fileInput" type="file" accept="video/*" class="flex-1 bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2 text-sm text-zinc-300 file:mr-3 file:py-1 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-medium file:bg-zinc-800 file:text-zinc-200 hover:file:bg-zinc-700">
+          <button type="submit" class="bg-zinc-100 hover:bg-white text-zinc-950 font-medium text-sm px-5 py-2.5 rounded-xl flex items-center gap-1.5 transition">
+            <span class="material-icons-outlined text-base">upload</span>
+            <span>render</span>
+          </button>
+        </div>
+      </div>
+    </form>
+
+    <!-- status & hasil -->
+    <div id="statusBox" class="hidden mt-6 p-4 rounded-xl bg-zinc-950 border border-zinc-800">
+      <div class="flex items-center gap-2.5 text-sm text-zinc-300" id="statusText">
+        <span class="material-icons-outlined animate-spin text-base">sync</span>
+        <span>memproses...</span>
+      </div>
+      <div id="resultList" class="mt-3 space-y-2 hidden"></div>
+    </div>
+  </main>
+
+  <script>
+    const API_URL = 'http://127.0.0.1:3000';
+    let currentMode = 'dl_video';
+
+    const modeBtns = document.querySelectorAll('.mode-btn');
+    const platformWrap = document.getElementById('platformWrap');
+    const fpsWrap = document.getElementById('fpsWrap');
+    const hdrModeWrap = document.getElementById('hdrModeWrap');
+    const urlWrap = document.getElementById('urlWrap');
+    const fileWrap = document.getElementById('fileWrap');
+
+    const platformSelect = document.getElementById('platformSelect');
+    const fpsSelect = document.getElementById('fpsSelect');
+    const hdrModeSelect = document.getElementById('hdrModeSelect');
+    const urlInput = document.getElementById('urlInput');
+    const fileInput = document.getElementById('fileInput');
+    const taskForm = document.getElementById('taskForm');
+    const statusBox = document.getElementById('statusBox');
+    const statusText = document.getElementById('statusText');
+    const resultList = document.getElementById('resultList');
+
+    // cek health api localhost:3000
+    async function checkApiHealth() {
+      const dot = document.getElementById('statusDot');
+      const lbl = document.getElementById('statusLabel');
+      try {
+        const res = await fetch(`${API_URL}/health`);
+        if (res.ok) {
+          dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+          lbl.textContent = 'api :3000 online';
+          return;
+        }
+      } catch {}
+      dot.className = 'w-2 h-2 rounded-full bg-red-500';
+      lbl.textContent = 'api :3000 offline';
+    }
+    checkApiHealth();
+
+    modeBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        modeBtns.forEach((b) => {
+          b.classList.remove('active', 'border-zinc-700', 'bg-zinc-800');
+          b.classList.add('border-zinc-800', 'bg-zinc-950/60');
+        });
+        btn.classList.add('active', 'border-zinc-700', 'bg-zinc-800');
+        btn.classList.remove('border-zinc-800', 'bg-zinc-950/60');
+
+        currentMode = btn.dataset.mode;
+        const isLocal = currentMode === 'patch_local' || currentMode === 'hdr_local';
+
+        urlWrap.classList.toggle('hidden', isLocal);
+        fileWrap.classList.toggle('hidden', !isLocal);
+        platformWrap.classList.toggle('hidden', isLocal || currentMode === 'yt_mp3');
+        fpsWrap.classList.toggle('hidden', currentMode !== 'dl_patch' && currentMode !== 'patch_local');
+        hdrModeWrap.classList.toggle('hidden', currentMode !== 'dl_hdr' && currentMode !== 'hdr_local');
+      });
+    });
+
+    async function pollJob(jobId) {
+      while (true) {
+        await new Promise((r) => setTimeout(r, 1500));
+        const res = await fetch(`${API_URL}/api/job/status/${jobId}`);
+        const data = await res.json();
+        if (!res.ok || !data.status) throw new Error(data.message || 'gagal cek status job');
+
+        if (data.jobStatus === 'done' && data.result?.downloadUrl) {
+          return data.result;
+        }
+        if (data.jobStatus === 'error') {
+          throw new Error(data.message || 'render ffmpeg gagal');
+        }
+        statusText.innerHTML = `<span class="material-icons-outlined animate-spin text-base">sync</span><span>rendering ffmpeg (${data.progress || 0}%)...</span>`;
+      }
+    }
+
+    async function uploadAndRender(fileBlob, fileName) {
+      const form = new FormData();
+      form.append('videoFile', fileBlob, fileName);
+
+      let endpoint = `${API_URL}/api/patch-video`;
+      if (currentMode === 'dl_patch' || currentMode === 'patch_local') {
+        form.append('targetFps', fpsSelect.value);
+      } else {
+        endpoint = `${API_URL}/api/convert-hdr`;
+        form.append('mode', hdrModeSelect.value);
+      }
+
+      const res = await fetch(endpoint, { method: 'POST', body: form });
+      const data = await res.json();
+      if (!res.ok || !data.status) throw new Error(data.message || 'gagal upload ke server');
+
+      return await pollJob(data.jobId);
+    }
+
+    taskForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      statusBox.classList.remove('hidden');
+      resultList.classList.add('hidden');
+      resultList.innerHTML = '';
+
+      try {
+        let downloads = [];
+
+        if (currentMode === 'patch_local' || currentMode === 'hdr_local') {
+          const file = fileInput.files[0];
+          if (!file) throw new Error('pilih file videonya dulu bre!');
+          statusText.innerHTML = `<span class="material-icons-outlined animate-spin text-base">sync</span><span>mengunggah file ke ffmpeg lokal...</span>`;
+          const rendered = await uploadAndRender(file, file.name);
+          downloads = [{ url: rendered.downloadUrl, quality: rendered.fileName, type: 'mp4' }];
+        } else if (currentMode === 'yt_mp3') {
+          const targetUrl = urlInput.value.trim();
+          if (!targetUrl) throw new Error('masukin link youtube dulu bre!');
+          const mp3Url = `${API_URL}/api/youtube/mp3?url=${encodeURIComponent(targetUrl)}`;
+          downloads = [{ url: mp3Url, quality: 'YouTube Audio 320kbps', type: 'mp3' }];
+        } else {
+          const targetUrl = urlInput.value.trim();
+          if (!targetUrl) throw new Error('masukin link-nya dulu bre!');
+          statusText.innerHTML = `<span class="material-icons-outlined animate-spin text-base">sync</span><span>mengekstrak media dari ${platformSelect.value}...</span>`;
+
+          const res = await fetch(`${API_URL}/api/${platformSelect.value}?url=${encodeURIComponent(targetUrl)}`);
+          const data = await res.json();
+          if (!res.ok || !data.status) throw new Error(data.message || 'gagal mengekstrak media');
+
+          downloads = data.result?.downloads || (data.url ? [{ url: data.url, quality: 'Direct', type: 'mp4' }] : []);
+          if (!downloads.length) throw new Error('link download gak ketemu di response');
+
+          if (currentMode === 'dl_patch' || currentMode === 'dl_hdr') {
+            statusText.innerHTML = `<span class="material-icons-outlined animate-spin text-base">sync</span><span>mengunduh video sumber untuk dirender...</span>`;
+            const vidRes = await fetch(downloads[0].url);
+            if (!vidRes.ok) throw new Error('gagal menarik video sumber dari cdn');
+            const vidBlob = await vidRes.blob();
+
+            statusText.innerHTML = `<span class="material-icons-outlined animate-spin text-base">sync</span><span>mengirim ke antrian render ffmpeg...</span>`;
+            const rendered = await uploadAndRender(vidBlob, `source_${Date.now()}.mp4`);
+            downloads = [{ url: rendered.downloadUrl, quality: rendered.fileName, type: 'mp4' }];
+          }
+        }
+
+        statusText.innerHTML = `<span class="material-icons-outlined text-emerald-400 text-base">check_circle</span><span class="text-emerald-400">selesai! siap diunduh:</span>`;
+        resultList.classList.remove('hidden');
+
+        downloads.forEach((item, idx) => {
+          const ext = item.type === 'image' ? 'png' : (item.type || 'mp4');
+          const a = document.createElement('a');
+          a.href = item.url;
+          a.target = '_blank';
+          a.download = `kliptara_${idx + 1}.${ext}`;
+          a.className = 'flex items-center justify-between p-3 rounded-xl bg-zinc-900 border border-zinc-800 hover:border-zinc-700 text-xs transition';
+          a.innerHTML = `
+            <span class="font-medium text-zinc-200 truncate pr-3">${item.quality || 'media ' + (idx + 1)} (${ext})</span>
+            <span class="flex items-center gap-1 text-zinc-400 shrink-0"><span class="material-icons-outlined text-sm">file_download</span>unduh</span>
+          `;
+          resultList.appendChild(a);
+        });
+      } catch (err) {
+        statusText.innerHTML = `<span class="material-icons-outlined text-red-400 text-base">error_outline</span><span class="text-red-400">${err.message}</span>`;
+      }
+    });
+  </script>
+</body>
+</html>
