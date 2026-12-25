@@ -16,6 +16,14 @@
     "serve": "node bin/cli.js serve",
     "api": "node src/server.js"
   },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/antoneeh10/kliptara-cli.git"
+  },
+  "bugs": {
+    "url": "https://github.com/antoneeh10/kliptara-cli/issues"
+  },
+  "homepage": "https://github.com/antoneeh10/kliptara-cli#readme",
   "keywords": [
     "tiktok-downloader",
     "youtube-downloader",

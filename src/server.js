@@ -81,6 +81,8 @@ fs.mkdirSync(outputDir, { recursive: true });
 // AUTOMATIC STORAGE CLEANUP
 // ==========================================
 
+const RENDERED_PATTERN = /^(patched|hdr|compressed|audio|gif|trimmed)_.*\.(mp4|mp3|m4a|gif)$/i;
+
 // rendered: 1 jam
 const RENDERED_FILE_TTL =
     Number(process.env.RENDERED_FILE_TTL) || 60 * 60 * 1000;
@@ -159,13 +161,13 @@ async function cleanupStorage() {
     cleanupRunning = true;
 
     try {
-        // folder rendered (melindungi hasil patched_* dan hdr_*)
+        // folder rendered (melindungi semua file hasil)
         const renderedProtected = new Set(activeDownloads.keys());
 
         const renderedDeleted = await cleanDirectory(
             outputDir,
             RENDERED_FILE_TTL,
-            /^(patched|hdr)_.*\.mp4$/i,
+            RENDERED_PATTERN,
             renderedProtected
         );
 
@@ -193,10 +195,8 @@ async function cleanupStorage() {
     }
 }
 
-// langsung bersihkan saat server dimulai
 cleanupStorage();
 
-// bersihkan berkala
 const cleanupTimer = setInterval(
     cleanupStorage,
     CLEANUP_INTERVAL
@@ -235,7 +235,7 @@ app.use(express.urlencoded({ extended: true }));
 app.use('/rendered', (req, res, next) => {
     const filename = path.basename(req.path);
 
-    if (!/^(patched|hdr)_.*\.mp4$/i.test(filename)) {
+    if (!RENDERED_PATTERN.test(filename)) {
         return next();
     }
 
@@ -315,7 +315,7 @@ app.get('/', (req, res) => {
     res.json({
         status: true,
         name: 'DownTik & Media Tools API',
-        version: '1.3.1',
+        version: '1.4.0',
         message: 'API server is running.',
         platform: os.platform(),
         endpoints: [
@@ -330,6 +330,10 @@ app.get('/', (req, res) => {
             `${API_BASE}/youtube/mp3`,
             `${API_BASE}/patch-video`,
             `${API_BASE}/convert-hdr`,
+            `${API_BASE}/compress-video`,
+            `${API_BASE}/video-to-audio`,
+            `${API_BASE}/video-to-gif`,
+            `${API_BASE}/trim-video`,
             `${API_BASE}/job/status/:jobId`,
             `${API_BASE}/patch-video/status/:jobId`,
             `${API_BASE}/resolve`
@@ -346,7 +350,7 @@ app.get('/health', (req, res) => {
 });
 
 // ==========================================
-// 1. TIKTOK API
+// 1. TIKTOK API (MULTI-PROVIDER FALLBACK)
 // ==========================================
 
 app.get(`${API_BASE}/tiktok`, async (req, res) => {
@@ -359,15 +363,38 @@ app.get(`${API_BASE}/tiktok`, async (req, res) => {
         });
     }
 
-    try {
-        const data = await scrapr.tiktok.snaptik(url);
-        res.json(data);
-    } catch (err) {
-        res.status(500).json({
-            status: false,
-            message: err.message
-        });
+    // urutan fallback (snaptik di-skip karena hd sering 403 forbidden)
+    const providers = [
+        { name: 'tiktokio', fn: scrapr.tiktok.tiktokio },
+        { name: 'savetik', fn: scrapr.tiktok.savetik },
+        { name: 'ssstik', fn: scrapr.tiktok.ssstik },
+        { name: 'tikdownloader', fn: scrapr.tiktok.tikdownloader }
+    ];
+
+    let lastError = null;
+
+    for (const provider of providers) {
+        try {
+            if (typeof provider.fn !== 'function') continue;
+
+            const data = await provider.fn(url);
+
+            if (data && data.status !== false && data.result) {
+                return res.json({
+                    ...data,
+                    provider: provider.name
+                });
+            }
+        } catch (err) {
+            console.warn(`[TikTok Fallback] ${provider.name} gagal:`, err.message);
+            lastError = err;
+        }
     }
+
+    return res.status(500).json({
+        status: false,
+        message: lastError?.message || 'Semua provider TikTok gagal mengambil video.'
+    });
 });
 
 // ==========================================
@@ -712,8 +739,6 @@ app.post(
         }
 
         const inputPath = req.file.path;
-
-        // lindungi upload selama proses FFmpeg
         activeUploads.add(inputPath);
 
         const targetFps = parseInt(req.body.targetFps);
@@ -729,18 +754,9 @@ app.post(
         }
 
         const jobId = `job_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-
-        const outputFileName =
-            `patched_${targetFps}fps_${Date.now()}.mp4`;
-
-        const outputPath = path.join(
-            outputDir,
-            outputFileName
-        );
-
-        const baseUrl =
-            PUBLIC_BASE_URL ||
-            `${req.protocol}://${req.get('host')}`;
+        const outputFileName = `patched_${targetFps}fps_${Date.now()}.mp4`;
+        const outputPath = path.join(outputDir, outputFileName);
+        const baseUrl = PUBLIC_BASE_URL || `${req.protocol}://${req.get('host')}`;
 
         renderJobs.set(jobId, {
             type: 'patch-video',
@@ -749,11 +765,8 @@ app.post(
             createdAt: Date.now()
         });
 
-        console.log(
-            `[Patching Video] Job ${jobId} -> 1080p @ ${targetFps} FPS`
-        );
+        console.log(`[Patching Video] Job ${jobId} -> 1080p @ ${targetFps} FPS`);
 
-        // optimasi kecepatan setara hdr-convert (ultrafast + bilinear scale + 3 threads)
         ffmpeg(inputPath)
             .videoFilters([
                 'scale=1080:-2:flags=bilinear',
@@ -776,13 +789,8 @@ app.post(
                 }
             })
             .on('error', (err) => {
-                console.error(
-                    `FFmpeg Patch Error [${jobId}]:`,
-                    err.message
-                );
-
+                console.error(`FFmpeg Patch Error [${jobId}]:`, err.message);
                 activeUploads.delete(inputPath);
-
                 fs.unlink(inputPath, () => {});
                 fs.unlink(outputPath, () => {});
 
@@ -794,22 +802,16 @@ app.post(
                 });
             })
             .on('end', () => {
-                console.log(
-                    `[Patching Selesai] Job ${jobId} berhasil di-render!`
-                );
-
+                console.log(`[Patching Selesai] Job ${jobId} berhasil di-render!`);
                 activeUploads.delete(inputPath);
                 fs.unlink(inputPath, () => {});
-
-                const downloadUrl =
-                    `${baseUrl}/rendered/${outputFileName}`;
 
                 renderJobs.set(jobId, {
                     type: 'patch-video',
                     status: 'done',
                     progress: 100,
                     result: {
-                        downloadUrl,
+                        downloadUrl: `${baseUrl}/rendered/${outputFileName}`,
                         fileName: outputFileName
                     },
                     createdAt: Date.now()
@@ -860,10 +862,7 @@ app.post(
         const jobId = `job_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
         const outputFileName = `hdr_${mode}_${Date.now()}.mp4`;
         const outputPath = path.join(outputDir, outputFileName);
-
-        const baseUrl =
-            PUBLIC_BASE_URL ||
-            `${req.protocol}://${req.get('host')}`;
+        const baseUrl = PUBLIC_BASE_URL || `${req.protocol}://${req.get('host')}`;
 
         renderJobs.set(jobId, {
             type: 'convert-hdr',
@@ -895,10 +894,6 @@ app.post(
                     '-movflags', '+faststart'
                 ]);
         } else {
-            // sdr-to-hdr natural:
-            // - Pertahankan primaries bt709 di dalam stream HDR10 PQ (smpte2084) agar warna tidak meledak gonjreng
-            // - Turunkan saturasi sedikit (0.93) untuk kompensasi kontras kurva PQ
-            // - Angkat highlight atas saja (0.75 -> 0.81, 1 -> 0.92) agar layar HP memicu hardware HDR brightness
             const masterDisplay = 'G(15000,30000)B(7500,3000)R(32000,16500)WP(15635,16450)L(10000000,1)';
             const maxCll = '1000,400';
 
@@ -971,15 +966,9 @@ app.post(
                 });
             })
             .on('end', () => {
-                console.log(
-                    `[Convert HDR Selesai] Job ${jobId} (${mode}) berhasil!`
-                );
-
+                console.log(`[Convert HDR Selesai] Job ${jobId} (${mode}) berhasil!`);
                 activeUploads.delete(inputPath);
                 fs.unlink(inputPath, () => {});
-
-                const downloadUrl =
-                    `${baseUrl}/rendered/${outputFileName}`;
 
                 renderJobs.set(jobId, {
                     type: 'convert-hdr',
@@ -987,7 +976,7 @@ app.post(
                     status: 'done',
                     progress: 100,
                     result: {
-                        downloadUrl,
+                        downloadUrl: `${baseUrl}/rendered/${outputFileName}`,
                         fileName: outputFileName,
                         mode
                     },
@@ -1007,7 +996,392 @@ app.post(
 );
 
 // ==========================================
-// 5C. UNIFIED JOB STATUS ENDPOINT
+// 5C. VIDEO COMPRESSOR (/api/compress-video)
+// ==========================================
+
+app.post(
+    `${API_BASE}/compress-video`,
+    upload.single('videoFile'),
+    (req, res) => {
+        if (!req.file) {
+            return res.status(400).json({
+                status: false,
+                message: 'Pilih file video yang mau dikompres!'
+            });
+        }
+
+        const inputPath = req.file.path;
+        activeUploads.add(inputPath);
+
+        const level = (req.body.level || 'medium').toLowerCase();
+        const crfMap = { low: 24, medium: 28, high: 32 };
+        const crf = crfMap[level] || 28;
+        const maxWidth = level === 'high' ? 720 : (level === 'medium' ? 1080 : 1280);
+
+        const jobId = `job_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+        const outputFileName = `compressed_${level}_${Date.now()}.mp4`;
+        const outputPath = path.join(outputDir, outputFileName);
+        const baseUrl = PUBLIC_BASE_URL || `${req.protocol}://${req.get('host')}`;
+
+        renderJobs.set(jobId, {
+            type: 'compress-video',
+            mode: level,
+            status: 'processing',
+            progress: 0,
+            createdAt: Date.now()
+        });
+
+        console.log(`[Compress Video] Job ${jobId} -> Level: ${level} (CRF ${crf})`);
+
+        ffmpeg(inputPath)
+            .videoCodec('libx264')
+            .audioCodec('aac')
+            .audioBitrate('128k')
+            .videoFilters([
+                `scale='min(${maxWidth},iw)':-2`,
+                'format=yuv420p'
+            ])
+            .outputOptions([
+                '-crf', String(crf),
+                '-preset', 'ultrafast',
+                '-threads', '3',
+                '-movflags', '+faststart'
+            ])
+            .on('progress', (progress) => {
+                const job = renderJobs.get(jobId);
+                if (job && progress.percent) {
+                    job.progress = Math.min(99, Math.round(progress.percent));
+                }
+            })
+            .on('error', (err) => {
+                console.error(`FFmpeg Compress Error [${jobId}]:`, err.message);
+                activeUploads.delete(inputPath);
+                fs.unlink(inputPath, () => {});
+                fs.unlink(outputPath, () => {});
+
+                renderJobs.set(jobId, {
+                    type: 'compress-video',
+                    mode: level,
+                    status: 'error',
+                    message: 'Gagal mengompres video: ' + err.message,
+                    createdAt: Date.now()
+                });
+            })
+            .on('end', () => {
+                console.log(`[Compress Selesai] Job ${jobId} berhasil!`);
+                activeUploads.delete(inputPath);
+                fs.unlink(inputPath, () => {});
+
+                renderJobs.set(jobId, {
+                    type: 'compress-video',
+                    mode: level,
+                    status: 'done',
+                    progress: 100,
+                    result: {
+                        downloadUrl: `${baseUrl}/rendered/${outputFileName}`,
+                        fileName: outputFileName,
+                        level
+                    },
+                    createdAt: Date.now()
+                });
+            })
+            .save(outputPath);
+
+        return res.status(202).json({
+            status: true,
+            message: 'Video sedang dikompres di background...',
+            jobId,
+            level,
+            statusUrl: `${baseUrl}${API_BASE}/job/status/${jobId}`
+        });
+    }
+);
+
+// ==========================================
+// 5D. VIDEO TO AUDIO (/api/video-to-audio)
+// ==========================================
+
+app.post(
+    `${API_BASE}/video-to-audio`,
+    upload.single('videoFile'),
+    (req, res) => {
+        if (!req.file) {
+            return res.status(400).json({
+                status: false,
+                message: 'Pilih file video yang mau diekstrak audionya!'
+            });
+        }
+
+        const inputPath = req.file.path;
+        activeUploads.add(inputPath);
+
+        const format = (req.body.format || 'mp3').toLowerCase() === 'm4a' ? 'm4a' : 'mp3';
+        const allowedBitrates = ['128k', '192k', '320k'];
+        const bitrate = allowedBitrates.includes(req.body.bitrate) ? req.body.bitrate : '192k';
+
+        const jobId = `job_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+        const outputFileName = `audio_${Date.now()}.${format}`;
+        const outputPath = path.join(outputDir, outputFileName);
+        const baseUrl = PUBLIC_BASE_URL || `${req.protocol}://${req.get('host')}`;
+
+        renderJobs.set(jobId, {
+            type: 'video-to-audio',
+            mode: format,
+            status: 'processing',
+            progress: 0,
+            createdAt: Date.now()
+        });
+
+        console.log(`[Video to Audio] Job ${jobId} -> ${format.toUpperCase()} @ ${bitrate}`);
+
+        ffmpeg(inputPath)
+            .noVideo()
+            .audioBitrate(bitrate)
+            .audioCodec(format === 'm4a' ? 'aac' : 'libmp3lame')
+            .toFormat(format === 'm4a' ? 'ipod' : 'mp3')
+            .on('progress', (progress) => {
+                const job = renderJobs.get(jobId);
+                if (job && progress.percent) {
+                    job.progress = Math.min(99, Math.round(progress.percent));
+                }
+            })
+            .on('error', (err) => {
+                console.error(`FFmpeg Audio Error [${jobId}]:`, err.message);
+                activeUploads.delete(inputPath);
+                fs.unlink(inputPath, () => {});
+                fs.unlink(outputPath, () => {});
+
+                renderJobs.set(jobId, {
+                    type: 'video-to-audio',
+                    mode: format,
+                    status: 'error',
+                    message: 'Gagal mengekstrak audio: ' + err.message,
+                    createdAt: Date.now()
+                });
+            })
+            .on('end', () => {
+                console.log(`[Video to Audio Selesai] Job ${jobId} berhasil!`);
+                activeUploads.delete(inputPath);
+                fs.unlink(inputPath, () => {});
+
+                renderJobs.set(jobId, {
+                    type: 'video-to-audio',
+                    mode: format,
+                    status: 'done',
+                    progress: 100,
+                    result: {
+                        downloadUrl: `${baseUrl}/rendered/${outputFileName}`,
+                        fileName: outputFileName,
+                        format,
+                        bitrate
+                    },
+                    createdAt: Date.now()
+                });
+            })
+            .save(outputPath);
+
+        return res.status(202).json({
+            status: true,
+            message: 'Audio sedang diekstrak di background...',
+            jobId,
+            format,
+            statusUrl: `${baseUrl}${API_BASE}/job/status/${jobId}`
+        });
+    }
+);
+
+// ==========================================
+// 5E. VIDEO TO GIF (/api/video-to-gif)
+// ==========================================
+
+app.post(
+    `${API_BASE}/video-to-gif`,
+    upload.single('videoFile'),
+    (req, res) => {
+        if (!req.file) {
+            return res.status(400).json({
+                status: false,
+                message: 'Pilih file video yang mau dijadikan GIF!'
+            });
+        }
+
+        const inputPath = req.file.path;
+        activeUploads.add(inputPath);
+
+        const start = Math.max(0, parseFloat(req.body.start) || 0);
+        const duration = Math.min(15, Math.max(1, parseFloat(req.body.duration) || 5));
+        const fps = Math.min(24, Math.max(5, parseInt(req.body.fps) || 12));
+        const width = Math.min(720, Math.max(240, parseInt(req.body.width) || 480));
+
+        const jobId = `job_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+        const outputFileName = `gif_${Date.now()}.gif`;
+        const outputPath = path.join(outputDir, outputFileName);
+        const baseUrl = PUBLIC_BASE_URL || `${req.protocol}://${req.get('host')}`;
+
+        renderJobs.set(jobId, {
+            type: 'video-to-gif',
+            status: 'processing',
+            progress: 0,
+            createdAt: Date.now()
+        });
+
+        console.log(`[Video to GIF] Job ${jobId} -> start ${start}s, dur ${duration}s, ${fps}fps, ${width}px`);
+
+        ffmpeg(inputPath)
+            .setStartTime(start)
+            .setDuration(duration)
+            .complexFilter([
+                `fps=${fps},scale=${width}:-1:flags=lanczos,split[s0][s1]`,
+                '[s0]palettegen=max_colors=128[p]',
+                '[s1][p]paletteuse=dither=bayer'
+            ])
+            .outputOptions(['-loop', '0'])
+            .on('progress', (progress) => {
+                const job = renderJobs.get(jobId);
+                if (job && progress.percent) {
+                    job.progress = Math.min(99, Math.round(progress.percent));
+                }
+            })
+            .on('error', (err) => {
+                console.error(`FFmpeg GIF Error [${jobId}]:`, err.message);
+                activeUploads.delete(inputPath);
+                fs.unlink(inputPath, () => {});
+                fs.unlink(outputPath, () => {});
+
+                renderJobs.set(jobId, {
+                    type: 'video-to-gif',
+                    status: 'error',
+                    message: 'Gagal membuat GIF: ' + err.message,
+                    createdAt: Date.now()
+                });
+            })
+            .on('end', () => {
+                console.log(`[Video to GIF Selesai] Job ${jobId} berhasil!`);
+                activeUploads.delete(inputPath);
+                fs.unlink(inputPath, () => {});
+
+                renderJobs.set(jobId, {
+                    type: 'video-to-gif',
+                    status: 'done',
+                    progress: 100,
+                    result: {
+                        downloadUrl: `${baseUrl}/rendered/${outputFileName}`,
+                        fileName: outputFileName
+                    },
+                    createdAt: Date.now()
+                });
+            })
+            .save(outputPath);
+
+        return res.status(202).json({
+            status: true,
+            message: 'GIF sedang dirender di background...',
+            jobId,
+            statusUrl: `${baseUrl}${API_BASE}/job/status/${jobId}`
+        });
+    }
+);
+
+// ==========================================
+// 5F. VIDEO TRIMMER (/api/trim-video)
+// ==========================================
+
+app.post(
+    `${API_BASE}/trim-video`,
+    upload.single('videoFile'),
+    (req, res) => {
+        if (!req.file) {
+            return res.status(400).json({
+                status: false,
+                message: 'Pilih file video yang mau dipotong!'
+            });
+        }
+
+        const inputPath = req.file.path;
+        activeUploads.add(inputPath);
+
+        const start = Math.max(0, parseFloat(req.body.start) || 0);
+        const duration = parseFloat(req.body.duration);
+
+        if (!duration || duration <= 0) {
+            activeUploads.delete(inputPath);
+            fs.unlink(inputPath, () => {});
+
+            return res.status(400).json({
+                status: false,
+                message: 'Parameter duration (detik) wajib lebih dari 0!'
+            });
+        }
+
+        const jobId = `job_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+        const outputFileName = `trimmed_${Date.now()}.mp4`;
+        const outputPath = path.join(outputDir, outputFileName);
+        const baseUrl = PUBLIC_BASE_URL || `${req.protocol}://${req.get('host')}`;
+
+        renderJobs.set(jobId, {
+            type: 'trim-video',
+            status: 'processing',
+            progress: 0,
+            createdAt: Date.now()
+        });
+
+        console.log(`[Trim Video] Job ${jobId} -> start ${start}s, dur ${duration}s`);
+
+        ffmpeg(inputPath)
+            .setStartTime(start)
+            .setDuration(duration)
+            .outputOptions([
+                '-c', 'copy',
+                '-movflags', '+faststart'
+            ])
+            .on('progress', (progress) => {
+                const job = renderJobs.get(jobId);
+                if (job && progress.percent) {
+                    job.progress = Math.min(99, Math.round(progress.percent));
+                }
+            })
+            .on('error', (err) => {
+                console.error(`FFmpeg Trim Error [${jobId}]:`, err.message);
+                activeUploads.delete(inputPath);
+                fs.unlink(inputPath, () => {});
+                fs.unlink(outputPath, () => {});
+
+                renderJobs.set(jobId, {
+                    type: 'trim-video',
+                    status: 'error',
+                    message: 'Gagal memotong video: ' + err.message,
+                    createdAt: Date.now()
+                });
+            })
+            .on('end', () => {
+                console.log(`[Trim Video Selesai] Job ${jobId} berhasil!`);
+                activeUploads.delete(inputPath);
+                fs.unlink(inputPath, () => {});
+
+                renderJobs.set(jobId, {
+                    type: 'trim-video',
+                    status: 'done',
+                    progress: 100,
+                    result: {
+                        downloadUrl: `${baseUrl}/rendered/${outputFileName}`,
+                        fileName: outputFileName
+                    },
+                    createdAt: Date.now()
+                });
+            })
+            .save(outputPath);
+
+        return res.status(202).json({
+            status: true,
+            message: 'Video sedang dipotong di background...',
+            jobId,
+            statusUrl: `${baseUrl}${API_BASE}/job/status/${jobId}`
+        });
+    }
+);
+
+// ==========================================
+// 5G. UNIFIED JOB STATUS ENDPOINT
 // ==========================================
 
 function handleJobStatus(req, res) {
