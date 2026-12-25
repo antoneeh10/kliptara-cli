@@ -43,7 +43,7 @@ function cleanShutdown(exitCode = 0, msg = '') {
   try {
     if (process.stdin.isTTY) process.stdin.setRawMode(false);
     process.stdin.pause();
-    process.stdout.write('\x1b[?25h'); // pastikan kursor terminal muncul lagi
+    process.stdout.write('\x1b[?25h');
   } catch {}
 
   if (uiServerInstance) {
@@ -62,7 +62,6 @@ function cleanShutdown(exitCode = 0, msg = '') {
   process.exit(exitCode);
 }
 
-// tangkap semua sinyal keluar biar gak ada zombie process
 process.on('SIGINT', () => cleanShutdown(0, pc.dim('\n\n  [ok] server & cli dimatikan bersih tanpa sisa.\n')));
 process.on('SIGTERM', () => cleanShutdown(0));
 process.on('SIGHUP', () => cleanShutdown(0));
@@ -71,7 +70,7 @@ process.on('uncaughtException', (err) => {
   cleanShutdown(1);
 });
 
-function renderBanner(subtitle = 'downtik & media tools cli (v1.3.0)') {
+function renderBanner(subtitle = 'downtik & media tools cli (v1.4.0)') {
   process.stdout.write('\x1b[2J\x1b[H');
   console.log(pc.cyan(`
    _  ___     ___ ____ _____  _    ____      _    
@@ -415,23 +414,49 @@ async function main() {
   let action = 'dl_video';
   let platform = 'tiktok';
   let targetInput = '';
+
+  // opsi ffmpeg tools
   let targetFps = '60';
   let hdrMode = 'sdr-to-hdr';
+  let compressLevel = 'medium';
+  let audioFormat = 'mp3';
+  let audioBitrate = '192k';
+  let startSec = '0';
+  let durationSec = '5';
+  let gifFps = '12';
+  let gifWidth = '480';
+
+  const localOnlyActions = [
+    'patch_local',
+    'hdr_local',
+    'compress_local',
+    'audio_local',
+    'gif_local',
+    'trim_local',
+  ];
 
   while (step <= 4) {
     const modeLabel = hostMode === 'local' ? `localhost:${LOCAL_API_PORT} (self-hosted)` : 'cloud api (takeserver)';
     renderBanner(`engine: ${modeLabel}`);
 
-    const isLocalFile = action === 'patch_local' || action === 'hdr_local';
+    const isLocalFile = localOnlyActions.includes(action);
     const skipPlatform = isLocalFile || action === 'yt_mp3';
-    const needFps = action === 'dl_patch' || action === 'patch_local';
-    const needHdrMode = action === 'dl_hdr' || action === 'hdr_local';
+    const needStep4 = [
+      'dl_patch',
+      'patch_local',
+      'dl_hdr',
+      'hdr_local',
+      'compress_local',
+      'audio_local',
+      'gif_local',
+      'trim_local',
+    ].includes(action);
 
     if (step === 0) {
       const res = await rawSelect('pilih mode server eksekusi:', [
         { value: 'cloud', label: 'cloud server (takeserver)', hint: 'praktis tanpa bebanin cpu pc' },
-        { value: 'local', label: 'self-hosted localhost (pc sendiri)', hint: 'jalankan engine di localhost:3000' },
-        { value: 'web', label: 'buka web studio lokal (browser)', hint: 'localhost:4321' },
+        { value: 'local', label: 'self-hosted localhost (pc sendiri)', hint: `jalankan engine di localhost:${LOCAL_API_PORT}` },
+        { value: 'web', label: 'buka web studio lokal (browser)', hint: `localhost:${WEB_UI_PORT}` },
         { value: 'exit', label: 'keluar', hint: 'cabut dulu' },
       ], hostMode);
 
@@ -462,8 +487,12 @@ async function main() {
         { value: 'dl_patch', label: 'download + patch 60/120fps', hint: '1080p smooth motion' },
         { value: 'dl_hdr', label: 'download + kromalab hdr/sdr', hint: 'convert hdr10 / anti silau' },
         { value: 'yt_mp3', label: 'youtube ke mp3', hint: '320kbps direct stream' },
-        { value: 'patch_local', label: 'patch fps file lokal', hint: 'upload mp4 ke /api/patch-video' },
-        { value: 'hdr_local', label: 'kromalab hdr/sdr file lokal', hint: 'upload mp4 ke /api/convert-hdr' },
+        { value: 'patch_local', label: 'patch fps file lokal', hint: '/api/patch-video' },
+        { value: 'hdr_local', label: 'kromalab hdr/sdr file lokal', hint: '/api/convert-hdr' },
+        { value: 'compress_local', label: 'compress video lokal', hint: '/api/compress-video' },
+        { value: 'audio_local', label: 'video to audio (mp3/m4a)', hint: '/api/video-to-audio' },
+        { value: 'gif_local', label: 'video to gif', hint: '/api/video-to-gif' },
+        { value: 'trim_local', label: 'trim / potong video lokal', hint: '/api/trim-video' },
       ], action);
 
       if (res === '__esc__') {
@@ -472,7 +501,7 @@ async function main() {
       }
 
       action = res;
-      step = (action === 'patch_local' || action === 'hdr_local' || action === 'yt_mp3') ? 3 : 2;
+      step = (localOnlyActions.includes(action) || action === 'yt_mp3') ? 3 : 2;
       continue;
     }
 
@@ -530,33 +559,93 @@ async function main() {
       }
 
       targetInput = res;
-      step = (needFps || needHdrMode) ? 4 : 5;
+      step = needStep4 ? 4 : 5;
       continue;
     }
 
     if (step === 4) {
-      if (needFps) {
+      if (action === 'dl_patch' || action === 'patch_local') {
         const res = await rawSelect('mau di-patch ke berapa fps?', [
           { value: '60', label: '60 fps', hint: '1080p mulus standar' },
           { value: '120', label: '120 fps', hint: '1080p rata kanan' },
         ], targetFps);
 
-        if (res === '__esc__') {
-          step = 3;
-          continue;
-        }
+        if (res === '__esc__') { step = 3; continue; }
         targetFps = res;
-      } else if (needHdrMode) {
+      } else if (action === 'dl_hdr' || action === 'hdr_local') {
         const res = await rawSelect('pilih mode kromalab:', [
-          { value: 'sdr-to-hdr', label: 'sdr -> hdr (bt.2020 pq 1000 nits)', hint: 'bikin nyala terang' },
+          { value: 'sdr-to-hdr', label: 'sdr -> hdr (hevc 10-bit smpte2084)', hint: 'bikin nyala terang' },
           { value: 'hdr-to-sdr', label: 'hdr -> sdr (bt.709)', hint: 'tone-map biar gak silau' },
         ], hdrMode);
 
-        if (res === '__esc__') {
-          step = 3;
-          continue;
-        }
+        if (res === '__esc__') { step = 3; continue; }
         hdrMode = res;
+      } else if (action === 'compress_local') {
+        const res = await rawSelect('pilih level kompresi:', [
+          { value: 'low', label: 'low', hint: 'crf 24, max 1280px (kualitas terjaga)' },
+          { value: 'medium', label: 'medium', hint: 'crf 28, max 1080px (seimbang)' },
+          { value: 'high', label: 'high', hint: 'crf 32, max 720px (ukuran paling kecil)' },
+        ], compressLevel);
+
+        if (res === '__esc__') { step = 3; continue; }
+        compressLevel = res;
+      } else if (action === 'audio_local') {
+        const fmt = await rawSelect('pilih format audio:', [
+          { value: 'mp3', label: 'mp3', hint: 'libmp3lame' },
+          { value: 'm4a', label: 'm4a', hint: 'aac / ipod' },
+        ], audioFormat);
+
+        if (fmt === '__esc__') { step = 3; continue; }
+        audioFormat = fmt;
+
+        const br = await rawSelect('pilih bitrate audio:', [
+          { value: '128k', label: '128k', hint: 'hemat ruang' },
+          { value: '192k', label: '192k', hint: 'standar' },
+          { value: '320k', label: '320k', hint: 'rata kanan' },
+        ], audioBitrate);
+
+        if (br === '__esc__') { step = 3; continue; }
+        audioBitrate = br;
+      } else if (action === 'gif_local') {
+        const st = await rawInput('mulai dari detik ke- (start):', '0', startSec, (v) =>
+          isNaN(parseFloat(v)) || parseFloat(v) < 0 ? 'minimal 0 detik' : null
+        );
+        if (st === '__esc__') { step = 3; continue; }
+        startSec = st;
+
+        const dur = await rawInput('durasi gif (1-15 detik):', '5', durationSec, (v) => {
+          const n = parseFloat(v);
+          return isNaN(n) || n < 1 || n > 15 ? 'harus 1 sampai 15 detik' : null;
+        });
+        if (dur === '__esc__') { step = 3; continue; }
+        durationSec = dur;
+
+        const fps = await rawInput('fps gif (5-24):', '12', gifFps, (v) => {
+          const n = parseInt(v);
+          return isNaN(n) || n < 5 || n > 24 ? 'harus 5 sampai 24 fps' : null;
+        });
+        if (fps === '__esc__') { step = 3; continue; }
+        gifFps = fps;
+
+        const w = await rawInput('lebar gif dalam px (240-720):', '480', gifWidth, (v) => {
+          const n = parseInt(v);
+          return isNaN(n) || n < 240 || n > 720 ? 'harus 240 sampai 720 px' : null;
+        });
+        if (w === '__esc__') { step = 3; continue; }
+        gifWidth = w;
+      } else if (action === 'trim_local') {
+        const st = await rawInput('mulai potong dari detik ke- (start):', '0', startSec, (v) =>
+          isNaN(parseFloat(v)) || parseFloat(v) < 0 ? 'minimal 0 detik' : null
+        );
+        if (st === '__esc__') { step = 3; continue; }
+        startSec = st;
+
+        const dur = await rawInput('durasi potongan (detik, > 0):', '10', durationSec, (v) => {
+          const n = parseFloat(v);
+          return isNaN(n) || n <= 0 ? 'harus lebih dari 0 detik' : null;
+        });
+        if (dur === '__esc__') { step = 3; continue; }
+        durationSec = dur;
       }
 
       step = 5;
@@ -566,34 +655,79 @@ async function main() {
 
   // --- EKSEKUSI ---
   renderBanner(`engine: ${hostMode === 'local' ? `localhost:${LOCAL_API_PORT}` : 'cloud api'}`);
-  let anim = startAsciiSpinner('menghubungi server downtik v1.3.0...');
+  let anim = startAsciiSpinner('menghubungi server downtik v1.4.0...');
 
   try {
     let mediaUrl = null;
     let fileExt = action === 'yt_mp3' ? 'mp3' : 'mp4';
 
-    if (action === 'patch_local') {
+    if (localOnlyActions.includes(action)) {
       const filePath = path.resolve(targetInput);
       const fileBlob = new Blob([fs.readFileSync(filePath)], { type: 'video/mp4' });
-      anim.update(`uploading ke /api/patch-video (${targetFps}fps)...`);
-      mediaUrl = await uploadVideoToProcessor({
-        endpoint: `${ACTIVE_API}/api/patch-video`,
-        fileBlob,
-        fileName: path.basename(filePath),
-        extraFields: { targetFps: Number(targetFps) },
-        anim,
-      });
-    } else if (action === 'hdr_local') {
-      const filePath = path.resolve(targetInput);
-      const fileBlob = new Blob([fs.readFileSync(filePath)], { type: 'video/mp4' });
-      anim.update(`uploading ke kromalab (${hdrMode})...`);
-      mediaUrl = await uploadVideoToProcessor({
-        endpoint: `${ACTIVE_API}/api/convert-hdr`,
-        fileBlob,
-        fileName: path.basename(filePath),
-        extraFields: { mode: hdrMode },
-        anim,
-      });
+      const fileName = path.basename(filePath);
+
+      if (action === 'patch_local') {
+        anim.update(`uploading ke /api/patch-video (${targetFps}fps)...`);
+        mediaUrl = await uploadVideoToProcessor({
+          endpoint: `${ACTIVE_API}/api/patch-video`,
+          fileBlob,
+          fileName,
+          extraFields: { targetFps: Number(targetFps) },
+          anim,
+        });
+      } else if (action === 'hdr_local') {
+        anim.update(`uploading ke kromalab (${hdrMode})...`);
+        mediaUrl = await uploadVideoToProcessor({
+          endpoint: `${ACTIVE_API}/api/convert-hdr`,
+          fileBlob,
+          fileName,
+          extraFields: { mode: hdrMode },
+          anim,
+        });
+      } else if (action === 'compress_local') {
+        anim.update(`uploading ke /api/compress-video (${compressLevel})...`);
+        mediaUrl = await uploadVideoToProcessor({
+          endpoint: `${ACTIVE_API}/api/compress-video`,
+          fileBlob,
+          fileName,
+          extraFields: { level: compressLevel },
+          anim,
+        });
+      } else if (action === 'audio_local') {
+        anim.update(`uploading ke /api/video-to-audio (${audioFormat} @ ${audioBitrate})...`);
+        mediaUrl = await uploadVideoToProcessor({
+          endpoint: `${ACTIVE_API}/api/video-to-audio`,
+          fileBlob,
+          fileName,
+          extraFields: { format: audioFormat, bitrate: audioBitrate },
+          anim,
+        });
+        fileExt = audioFormat;
+      } else if (action === 'gif_local') {
+        anim.update(`uploading ke /api/video-to-gif (${durationSec}s @ ${gifFps}fps)...`);
+        mediaUrl = await uploadVideoToProcessor({
+          endpoint: `${ACTIVE_API}/api/video-to-gif`,
+          fileBlob,
+          fileName,
+          extraFields: {
+            start: Number(startSec),
+            duration: Number(durationSec),
+            fps: Number(gifFps),
+            width: Number(gifWidth),
+          },
+          anim,
+        });
+        fileExt = 'gif';
+      } else if (action === 'trim_local') {
+        anim.update(`uploading ke /api/trim-video (start ${startSec}s, dur ${durationSec}s)...`);
+        mediaUrl = await uploadVideoToProcessor({
+          endpoint: `${ACTIVE_API}/api/trim-video`,
+          fileBlob,
+          fileName,
+          extraFields: { start: Number(startSec), duration: Number(durationSec) },
+          anim,
+        });
+      }
     } else if (action === 'yt_mp3') {
       const params = new URLSearchParams({ url: targetInput });
       mediaUrl = `${ACTIVE_API}/api/youtube/mp3?${params.toString()}`;
@@ -690,8 +824,10 @@ async function main() {
     }
 
     const resMime = mediaRes.headers.get('content-type') || '';
-    if (resMime.startsWith('image/')) fileExt = 'png';
-    if (resMime.includes('audio/mpeg')) fileExt = 'mp3';
+    if (resMime.startsWith('image/gif')) fileExt = 'gif';
+    else if (resMime.startsWith('image/')) fileExt = 'png';
+    else if (resMime.includes('audio/mpeg')) fileExt = 'mp3';
+    else if (resMime.includes('audio/mp4') || resMime.includes('audio/x-m4a')) fileExt = 'm4a';
 
     const tagMap = {
       dl_video: platform,
@@ -700,6 +836,10 @@ async function main() {
       yt_mp3: 'youtube_mp3',
       patch_local: `patched_${targetFps}fps`,
       hdr_local: `kromalab_${hdrMode}`,
+      compress_local: `compressed_${compressLevel}`,
+      audio_local: `audio_${audioFormat}`,
+      gif_local: 'gif',
+      trim_local: 'trimmed',
     };
     const fileName = `kliptara_${tagMap[action] || 'media'}_${Date.now()}.${fileExt}`;
     const outPath = path.resolve(process.cwd(), fileName);

@@ -3,206 +3,627 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>kliptara local studio</title>
+  <title>kliptara local studio v1.4.0</title>
   <script src="https://cdn.tailwindcss.com?v=3.4.17"></script>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Outlined" rel="stylesheet">
   <style>
     body { font-family: 'Inter', sans-serif; }
+    .font-mono { font-family: 'JetBrains Mono', monospace; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #27272a; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #3f3f46; }
+    @keyframes pulse-ring {
+      0% { transform: scale(0.95); opacity: 0.7; }
+      50% { transform: scale(1.25); opacity: 0.25; }
+      100% { transform: scale(0.95); opacity: 0.7; }
+    }
+    .dot-pulse { animation: pulse-ring 1.8s ease-in-out infinite; }
+    .mode-btn.active {
+      background-color: #27272a;
+      border-color: #52525b;
+    }
+    .mode-btn.active .material-icons-outlined {
+      color: #f4f4f5;
+    }
+    .mode-btn.active .mode-title {
+      color: #ffffff;
+    }
   </style>
 </head>
-<body class="bg-zinc-950 text-zinc-100 min-h-screen flex flex-col items-center justify-center p-4 sm:p-8">
+<body class="bg-zinc-950 text-zinc-100 min-h-screen flex flex-col">
 
-  <main class="w-full max-w-2xl bg-zinc-900/90 border border-zinc-800 rounded-2xl p-6 sm:p-8 shadow-xl">
-    <!-- header -->
-    <div class="flex items-center justify-between pb-5 mb-6 border-b border-zinc-800">
+  <!-- topbar -->
+  <header class="sticky top-0 z-20 border-b border-zinc-800/80 bg-zinc-950/90 backdrop-blur-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
       <div class="flex items-center gap-3">
-        <div class="w-10 h-10 rounded-xl bg-zinc-800 flex items-center justify-center text-zinc-200">
-          <span class="material-icons-outlined">movie_filter</span>
+        <div class="w-9 h-9 rounded-xl bg-zinc-900 border border-zinc-700/80 flex items-center justify-center text-zinc-100">
+          <span class="material-icons-outlined text-[20px]">movie_filter</span>
         </div>
         <div>
-          <h1 class="text-base font-semibold tracking-tight text-zinc-100">kliptara local studio</h1>
-          <p class="text-xs text-zinc-400">downtik v1.3.0 &bull; fps patcher &bull; kromalab hdr/sdr</p>
+          <div class="flex items-center gap-2">
+            <h1 class="text-sm font-semibold tracking-tight text-zinc-100">kliptara local studio</h1>
+            <span class="text-[10px] font-mono px-1.5 py-0.5 rounded-md bg-zinc-900 text-zinc-300 border border-zinc-700/70">v1.4.0</span>
+          </div>
+          <p class="text-[11px] text-zinc-400">downtik &bull; ffmpeg media tools &bull; kromalab hdr/sdr</p>
         </div>
       </div>
-      <div id="serverBadge" class="flex items-center gap-1.5 text-xs text-zinc-400 bg-zinc-800/80 px-3 py-1.5 rounded-lg">
-        <span id="statusDot" class="w-2 h-2 rounded-full bg-amber-500"></span>
-        <span id="statusLabel">checking :3000...</span>
+
+      <div class="flex items-center gap-2.5">
+        <div class="hidden md:flex items-center gap-2 text-[11px] font-mono text-zinc-400 bg-zinc-900/80 border border-zinc-800 px-3 py-1.5 rounded-lg">
+          <span class="material-icons-outlined text-sm text-zinc-500">schedule</span>
+          <span id="uptimeLabel">00:00:00</span>
+        </div>
+
+        <button id="recheckBtn" type="button" title="cek ulang koneksi server" class="flex items-center gap-2 text-xs text-zinc-300 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 px-3 py-1.5 rounded-lg transition">
+          <span class="relative flex h-2 w-2">
+            <span id="statusPing" class="dot-pulse absolute inline-flex h-full w-full rounded-full bg-amber-500"></span>
+            <span id="statusDot" class="relative inline-flex rounded-full h-2 w-2 bg-amber-500"></span>
+          </span>
+          <span id="statusLabel" class="font-mono text-[11px]">checking :3000</span>
+        </button>
       </div>
     </div>
+  </header>
 
-    <!-- pilih mode -->
-    <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 mb-5">
-      <button type="button" data-mode="dl_video" class="mode-btn active flex flex-col items-start p-3 rounded-xl border border-zinc-700 bg-zinc-800 text-left transition">
-        <span class="material-icons-outlined text-lg mb-1 text-zinc-200">download</span>
-        <span class="text-xs font-medium text-zinc-100">download sosmed</span>
-        <span class="text-[11px] text-zinc-400">video / slide</span>
-      </button>
-      <button type="button" data-mode="dl_patch" class="mode-btn flex flex-col items-start p-3 rounded-xl border border-zinc-800 bg-zinc-950/60 hover:bg-zinc-800/60 text-left transition">
-        <span class="material-icons-outlined text-lg mb-1 text-zinc-400">speed</span>
-        <span class="text-xs font-medium text-zinc-200">url + patch fps</span>
-        <span class="text-[11px] text-zinc-500">60 / 120 fps</span>
-      </button>
-      <button type="button" data-mode="dl_hdr" class="mode-btn flex flex-col items-start p-3 rounded-xl border border-zinc-800 bg-zinc-950/60 hover:bg-zinc-800/60 text-left transition">
-        <span class="material-icons-outlined text-lg mb-1 text-zinc-400">hdr_on</span>
-        <span class="text-xs font-medium text-zinc-200">url + kromalab</span>
-        <span class="text-[11px] text-zinc-500">hdr &lt;-&gt; sdr</span>
-      </button>
-      <button type="button" data-mode="yt_mp3" class="mode-btn flex flex-col items-start p-3 rounded-xl border border-zinc-800 bg-zinc-950/60 hover:bg-zinc-800/60 text-left transition">
-        <span class="material-icons-outlined text-lg mb-1 text-zinc-400">audiotrack</span>
-        <span class="text-xs font-medium text-zinc-200">youtube mp3</span>
-        <span class="text-[11px] text-zinc-500">320kbps audio</span>
-      </button>
-      <button type="button" data-mode="patch_local" class="mode-btn flex flex-col items-start p-3 rounded-xl border border-zinc-800 bg-zinc-950/60 hover:bg-zinc-800/60 text-left transition">
-        <span class="material-icons-outlined text-lg mb-1 text-zinc-400">video_file</span>
-        <span class="text-xs font-medium text-zinc-200">patch file lokal</span>
-        <span class="text-[11px] text-zinc-500">upload mp4</span>
-      </button>
-      <button type="button" data-mode="hdr_local" class="mode-btn flex flex-col items-start p-3 rounded-xl border border-zinc-800 bg-zinc-950/60 hover:bg-zinc-800/60 text-left transition">
-        <span class="material-icons-outlined text-lg mb-1 text-zinc-400">tonality</span>
-        <span class="text-xs font-medium text-zinc-200">kromalab file lokal</span>
-        <span class="text-[11px] text-zinc-500">upload mp4</span>
-      </button>
-    </div>
+  <!-- main studio grid -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
 
-    <!-- form input -->
-    <form id="taskForm" class="space-y-4">
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <div id="platformWrap">
-          <label class="block text-xs text-zinc-400 mb-1.5">platform</label>
-          <select id="platformSelect" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm text-zinc-100 focus:outline-none focus:border-zinc-600">
-            <option value="tiktok">tiktok</option>
-            <option value="instagram">instagram</option>
-            <option value="x">x / twitter</option>
-            <option value="facebook">facebook</option>
-            <option value="threads">threads</option>
-            <option value="youtube">youtube</option>
-            <option value="resolve">auto-resolve</option>
-          </select>
+    <!-- left panel: tools, stats & form -->
+    <section class="lg:col-span-7 space-y-4">
+
+      <!-- mini live stats bar -->
+      <div class="grid grid-cols-3 gap-3">
+        <div class="bg-zinc-900/60 border border-zinc-800/80 rounded-xl px-4 py-3 flex items-center justify-between">
+          <div>
+            <p class="text-[10px] uppercase tracking-wider text-zinc-500">total task</p>
+            <p id="statTotal" class="text-lg font-semibold font-mono text-zinc-100 mt-0.5">0</p>
+          </div>
+          <span class="material-icons-outlined text-zinc-600">layers</span>
         </div>
-
-        <div id="fpsWrap" class="hidden">
-          <label class="block text-xs text-zinc-400 mb-1.5">target frame-rate</label>
-          <select id="fpsSelect" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm text-zinc-100 focus:outline-none focus:border-zinc-600">
-            <option value="60">60 fps (smooth)</option>
-            <option value="120">120 fps (ultra)</option>
-          </select>
+        <div class="bg-zinc-900/60 border border-zinc-800/80 rounded-xl px-4 py-3 flex items-center justify-between">
+          <div>
+            <p class="text-[10px] uppercase tracking-wider text-zinc-500">selesai</p>
+            <p id="statDone" class="text-lg font-semibold font-mono text-emerald-400 mt-0.5">0</p>
+          </div>
+          <span class="material-icons-outlined text-zinc-600">task_alt</span>
         </div>
-
-        <div id="hdrModeWrap" class="hidden">
-          <label class="block text-xs text-zinc-400 mb-1.5">mode kromalab</label>
-          <select id="hdrModeSelect" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm text-zinc-100 focus:outline-none focus:border-zinc-600">
-            <option value="sdr-to-hdr">sdr ke hdr (bt.2020 pq 1000 nits)</option>
-            <option value="hdr-to-sdr">hdr ke sdr (bt.709 anti silau)</option>
-          </select>
+        <div class="bg-zinc-900/60 border border-zinc-800/80 rounded-xl px-4 py-3 flex items-center justify-between">
+          <div>
+            <p class="text-[10px] uppercase tracking-wider text-zinc-500">mode aktif</p>
+            <p id="statMode" class="text-xs font-mono font-medium text-zinc-200 mt-1.5 truncate">dl_video</p>
+          </div>
+          <span class="material-icons-outlined text-zinc-600">tune</span>
         </div>
       </div>
 
-      <div id="urlWrap">
-        <label class="block text-xs text-zinc-400 mb-1.5">tautan media</label>
-        <div class="flex gap-2">
-          <input id="urlInput" type="url" placeholder="https://vt.tiktok.com/..." class="flex-1 bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-zinc-600">
-          <button type="submit" class="bg-zinc-100 hover:bg-white text-zinc-950 font-medium text-sm px-5 py-2.5 rounded-xl flex items-center gap-1.5 transition">
-            <span class="material-icons-outlined text-base">bolt</span>
-            <span>proses</span>
-          </button>
+      <!-- workspace card -->
+      <div class="bg-zinc-900/70 border border-zinc-800/90 rounded-2xl p-5 sm:p-6">
+
+        <!-- category: downloader -->
+        <div class="mb-4">
+          <div class="flex items-center justify-between mb-2">
+            <p class="text-[11px] font-medium uppercase tracking-wider text-zinc-500">downloader &amp; stream</p>
+            <span class="text-[10px] font-mono text-zinc-600">multi-provider fallback</span>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <button type="button" data-mode="dl_video" class="mode-btn active flex flex-col items-start p-3 rounded-xl border border-zinc-800 bg-zinc-950/60 hover:bg-zinc-800/60 text-left transition">
+              <span class="material-icons-outlined text-lg mb-1.5 text-zinc-400">download</span>
+              <span class="mode-title text-xs font-medium text-zinc-200">sosmed</span>
+              <span class="text-[10px] text-zinc-500">video / slide</span>
+            </button>
+            <button type="button" data-mode="dl_patch" class="mode-btn flex flex-col items-start p-3 rounded-xl border border-zinc-800 bg-zinc-950/60 hover:bg-zinc-800/60 text-left transition">
+              <span class="material-icons-outlined text-lg mb-1.5 text-zinc-400">speed</span>
+              <span class="mode-title text-xs font-medium text-zinc-200">url + fps</span>
+              <span class="text-[10px] text-zinc-500">60 / 120 fps</span>
+            </button>
+            <button type="button" data-mode="dl_hdr" class="mode-btn flex flex-col items-start p-3 rounded-xl border border-zinc-800 bg-zinc-950/60 hover:bg-zinc-800/60 text-left transition">
+              <span class="material-icons-outlined text-lg mb-1.5 text-zinc-400">hdr_on</span>
+              <span class="mode-title text-xs font-medium text-zinc-200">url + hdr</span>
+              <span class="text-[10px] text-zinc-500">kromalab</span>
+            </button>
+            <button type="button" data-mode="yt_mp3" class="mode-btn flex flex-col items-start p-3 rounded-xl border border-zinc-800 bg-zinc-950/60 hover:bg-zinc-800/60 text-left transition">
+              <span class="material-icons-outlined text-lg mb-1.5 text-zinc-400">audiotrack</span>
+              <span class="mode-title text-xs font-medium text-zinc-200">yt mp3</span>
+              <span class="text-[10px] text-zinc-500">320kbps</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- category: local ffmpeg tools -->
+        <div class="mb-5">
+          <div class="flex items-center justify-between mb-2">
+            <p class="text-[11px] font-medium uppercase tracking-wider text-zinc-500">local ffmpeg tools</p>
+            <span class="text-[10px] font-mono text-zinc-600">max upload 500 mb</span>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            <button type="button" data-mode="patch_local" class="mode-btn flex items-center gap-2.5 p-2.5 rounded-xl border border-zinc-800 bg-zinc-950/60 hover:bg-zinc-800/60 text-left transition">
+              <span class="material-icons-outlined text-lg text-zinc-400">video_file</span>
+              <div>
+                <div class="mode-title text-xs font-medium text-zinc-200">patch fps</div>
+                <div class="text-[10px] text-zinc-500">60 / 120 fps</div>
+              </div>
+            </button>
+            <button type="button" data-mode="hdr_local" class="mode-btn flex items-center gap-2.5 p-2.5 rounded-xl border border-zinc-800 bg-zinc-950/60 hover:bg-zinc-800/60 text-left transition">
+              <span class="material-icons-outlined text-lg text-zinc-400">tonality</span>
+              <div>
+                <div class="mode-title text-xs font-medium text-zinc-200">kromalab</div>
+                <div class="text-[10px] text-zinc-500">hdr &lt;-&gt; sdr</div>
+              </div>
+            </button>
+            <button type="button" data-mode="compress_local" class="mode-btn flex items-center gap-2.5 p-2.5 rounded-xl border border-zinc-800 bg-zinc-950/60 hover:bg-zinc-800/60 text-left transition">
+              <span class="material-icons-outlined text-lg text-zinc-400">compress</span>
+              <div>
+                <div class="mode-title text-xs font-medium text-zinc-200">compressor</div>
+                <div class="text-[10px] text-zinc-500">low / med / high</div>
+              </div>
+            </button>
+            <button type="button" data-mode="audio_local" class="mode-btn flex items-center gap-2.5 p-2.5 rounded-xl border border-zinc-800 bg-zinc-950/60 hover:bg-zinc-800/60 text-left transition">
+              <span class="material-icons-outlined text-lg text-zinc-400">graphic_eq</span>
+              <div>
+                <div class="mode-title text-xs font-medium text-zinc-200">video to audio</div>
+                <div class="text-[10px] text-zinc-500">mp3 / m4a</div>
+              </div>
+            </button>
+            <button type="button" data-mode="gif_local" class="mode-btn flex items-center gap-2.5 p-2.5 rounded-xl border border-zinc-800 bg-zinc-950/60 hover:bg-zinc-800/60 text-left transition">
+              <span class="material-icons-outlined text-lg text-zinc-400">gif_box</span>
+              <div>
+                <div class="mode-title text-xs font-medium text-zinc-200">video to gif</div>
+                <div class="text-[10px] text-zinc-500">palettegen</div>
+              </div>
+            </button>
+            <button type="button" data-mode="trim_local" class="mode-btn flex items-center gap-2.5 p-2.5 rounded-xl border border-zinc-800 bg-zinc-950/60 hover:bg-zinc-800/60 text-left transition">
+              <span class="material-icons-outlined text-lg text-zinc-400">content_cut</span>
+              <div>
+                <div class="mode-title text-xs font-medium text-zinc-200">trimmer</div>
+                <div class="text-[10px] text-zinc-500">potong cepat</div>
+              </div>
+            </button>
+          </div>
+        </div>
+
+        <!-- form -->
+        <div class="border-t border-zinc-800/80 pt-5">
+          <form id="taskForm" class="space-y-4">
+
+            <!-- dynamic options -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div id="platformWrap">
+                <label class="block text-xs text-zinc-400 mb-1.5">platform sumber</label>
+                <select id="platformSelect" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm text-zinc-100 focus:outline-none focus:border-zinc-500">
+                  <option value="tiktok">tiktok (auto fallback)</option>
+                  <option value="instagram">instagram</option>
+                  <option value="x">x / twitter</option>
+                  <option value="facebook">facebook</option>
+                  <option value="threads">threads</option>
+                  <option value="youtube">youtube</option>
+                  <option value="resolve">auto-resolve link</option>
+                </select>
+              </div>
+
+              <div id="fpsWrap" class="hidden">
+                <label class="block text-xs text-zinc-400 mb-1.5">target frame-rate</label>
+                <select id="fpsSelect" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm text-zinc-100 focus:outline-none focus:border-zinc-500">
+                  <option value="60">60 fps (1080p smooth)</option>
+                  <option value="120">120 fps (1080p ultra)</option>
+                </select>
+              </div>
+
+              <div id="hdrModeWrap" class="hidden">
+                <label class="block text-xs text-zinc-400 mb-1.5">mode kromalab</label>
+                <select id="hdrModeSelect" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm text-zinc-100 focus:outline-none focus:border-zinc-500">
+                  <option value="sdr-to-hdr">sdr ke hdr (hevc 10-bit smpte2084)</option>
+                  <option value="hdr-to-sdr">hdr ke sdr (bt.709 anti silau)</option>
+                </select>
+              </div>
+
+              <div id="compressWrap" class="hidden">
+                <label class="block text-xs text-zinc-400 mb-1.5">level kompresi</label>
+                <select id="compressSelect" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm text-zinc-100 focus:outline-none focus:border-zinc-500">
+                  <option value="low">low (crf 24, max 1280px)</option>
+                  <option value="medium" selected>medium (crf 28, max 1080px)</option>
+                  <option value="high">high (crf 32, max 720px)</option>
+                </select>
+              </div>
+
+              <div id="audioFormatWrap" class="hidden">
+                <label class="block text-xs text-zinc-400 mb-1.5">format audio</label>
+                <select id="audioFormatSelect" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm text-zinc-100 focus:outline-none focus:border-zinc-500">
+                  <option value="mp3">mp3 (libmp3lame)</option>
+                  <option value="m4a">m4a (aac)</option>
+                </select>
+              </div>
+
+              <div id="audioBitrateWrap" class="hidden">
+                <label class="block text-xs text-zinc-400 mb-1.5">bitrate audio</label>
+                <select id="audioBitrateSelect" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm text-zinc-100 focus:outline-none focus:border-zinc-500">
+                  <option value="128k">128 kbps (hemat)</option>
+                  <option value="192k" selected>192 kbps (standar)</option>
+                  <option value="320k">320 kbps (rata kanan)</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- time & gif options -->
+            <div id="timeWrap" class="hidden grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div>
+                <label class="block text-xs text-zinc-400 mb-1.5">start (detik)</label>
+                <input id="startInput" type="number" min="0" step="0.5" value="0" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm text-zinc-100 font-mono focus:outline-none focus:border-zinc-500">
+              </div>
+              <div>
+                <label class="block text-xs text-zinc-400 mb-1.5">durasi (detik)</label>
+                <input id="durationInput" type="number" min="1" step="0.5" value="5" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm text-zinc-100 font-mono focus:outline-none focus:border-zinc-500">
+              </div>
+              <div id="gifFpsWrap" class="hidden">
+                <label class="block text-xs text-zinc-400 mb-1.5">fps (5-24)</label>
+                <input id="gifFpsInput" type="number" min="5" max="24" value="12" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm text-zinc-100 font-mono focus:outline-none focus:border-zinc-500">
+              </div>
+              <div id="gifWidthWrap" class="hidden">
+                <label class="block text-xs text-zinc-400 mb-1.5">lebar px</label>
+                <input id="gifWidthInput" type="number" min="240" max="720" step="20" value="480" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm text-zinc-100 font-mono focus:outline-none focus:border-zinc-500">
+              </div>
+            </div>
+
+            <!-- url input with paste & auto-detect -->
+            <div id="urlWrap">
+              <div class="flex items-center justify-between mb-1.5">
+                <label class="block text-xs text-zinc-400">tautan media</label>
+                <span id="autoDetectBadge" class="hidden text-[10px] font-mono text-emerald-400">auto-detected</span>
+              </div>
+              <div class="flex flex-col sm:flex-row gap-2">
+                <div class="relative flex-1 flex items-center">
+                  <input id="urlInput" type="url" placeholder="paste link tiktok, ig, x, fb, threads, yt..." class="w-full bg-zinc-950 border border-zinc-800 rounded-xl pl-3.5 pr-16 py-2.5 text-sm text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-zinc-500">
+                  <button type="button" id="pasteBtn" class="absolute right-2 text-[11px] font-medium px-2 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700/80 text-zinc-300 transition">paste</button>
+                </div>
+                <button type="submit" id="submitUrlBtn" class="bg-zinc-100 hover:bg-white text-zinc-950 font-medium text-sm px-5 py-2.5 rounded-xl flex items-center justify-center gap-1.5 transition shrink-0">
+                  <span class="material-icons-outlined text-base">bolt</span>
+                  <span>proses</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- drag & drop local file with live preview -->
+            <div id="fileWrap" class="hidden space-y-3">
+              <label class="block text-xs text-zinc-400">file video lokal (maks 500 mb)</label>
+              <div id="dropZone" class="border border-dashed border-zinc-700 hover:border-zinc-500 bg-zinc-950/70 rounded-xl p-5 text-center cursor-pointer transition">
+                <input id="fileInput" type="file" accept="video/*" class="hidden">
+                <span class="material-icons-outlined text-2xl text-zinc-400 mb-1">cloud_upload</span>
+                <p id="fileDropLabel" class="text-xs text-zinc-300 font-medium">klik atau seret file video ke sini</p>
+                <p id="fileDropSub" class="text-[11px] text-zinc-500 mt-0.5">mp4, mov, mkv, webm</p>
+              </div>
+
+              <!-- local video preview -->
+              <div id="localPreviewWrap" class="hidden rounded-xl overflow-hidden border border-zinc-800 bg-zinc-950">
+                <video id="localVideoPreview" controls class="w-full max-h-52 bg-black"></video>
+                <div class="px-3 py-2 flex items-center justify-between text-[11px] font-mono text-zinc-400 border-t border-zinc-800/80">
+                  <span id="previewMetaName" class="truncate pr-2">-</span>
+                  <span id="previewMetaInfo" class="shrink-0">-</span>
+                </div>
+              </div>
+
+              <button type="submit" id="submitFileBtn" class="w-full bg-zinc-100 hover:bg-white text-zinc-950 font-medium text-sm py-2.5 rounded-xl flex items-center justify-center gap-1.5 transition">
+                <span class="material-icons-outlined text-base">play_arrow</span>
+                <span>mulai render ffmpeg</span>
+              </button>
+            </div>
+
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- right panel: output, live console & history -->
+    <aside class="lg:col-span-5 space-y-4">
+
+      <!-- live output & preview card -->
+      <div class="bg-zinc-900/70 border border-zinc-800/90 rounded-2xl p-5">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-zinc-400">output &amp; preview</h2>
+          <span id="jobBadge" class="text-[10px] font-mono px-2 py-0.5 rounded-md bg-zinc-800 text-zinc-400">idle</span>
+        </div>
+
+        <div id="emptyState" class="py-7 text-center border border-dashed border-zinc-800/80 rounded-xl bg-zinc-950/40">
+          <span class="material-icons-outlined text-3xl text-zinc-700 mb-1">inbox</span>
+          <p class="text-xs text-zinc-500">hasil unduhan atau render bakal muncul di sini.</p>
+        </div>
+
+        <div id="statusBox" class="hidden space-y-3">
+          <div class="flex items-center gap-2 text-xs text-zinc-300" id="statusText">
+            <span class="material-icons-outlined animate-spin text-base">sync</span>
+            <span>memproses...</span>
+          </div>
+
+          <div id="progressWrap" class="hidden">
+            <div class="w-full h-1.5 bg-zinc-800 rounded-full overflow-hidden">
+              <div id="progressBar" class="h-full bg-zinc-100 transition-all duration-300" style="width: 0%"></div>
+            </div>
+            <div class="flex justify-between text-[10px] font-mono text-zinc-500 mt-1">
+              <span>ffmpeg worker</span>
+              <span id="progressPct">0%</span>
+            </div>
+          </div>
+
+          <div id="outputPreviewWrap" class="hidden rounded-xl overflow-hidden border border-zinc-800 bg-black"></div>
+          <div id="resultList" class="space-y-2 hidden pt-1"></div>
         </div>
       </div>
 
-      <div id="fileWrap" class="hidden">
-        <label class="block text-xs text-zinc-400 mb-1.5">pilih file video lokal (maks 500mb)</label>
-        <div class="flex gap-2">
-          <input id="fileInput" type="file" accept="video/*" class="flex-1 bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2 text-sm text-zinc-300 file:mr-3 file:py-1 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-medium file:bg-zinc-800 file:text-zinc-200 hover:file:bg-zinc-700">
-          <button type="submit" class="bg-zinc-100 hover:bg-white text-zinc-950 font-medium text-sm px-5 py-2.5 rounded-xl flex items-center gap-1.5 transition">
-            <span class="material-icons-outlined text-base">upload</span>
-            <span>render</span>
-          </button>
+      <!-- live console log -->
+      <div class="bg-zinc-900/70 border border-zinc-800/90 rounded-2xl p-4">
+        <div class="flex items-center justify-between mb-2">
+          <div class="flex items-center gap-1.5">
+            <span class="material-icons-outlined text-sm text-zinc-400">terminal</span>
+            <h2 class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">live console</h2>
+          </div>
+          <button id="clearLogBtn" type="button" class="text-[10px] text-zinc-500 hover:text-zinc-300 transition">clear</button>
+        </div>
+        <div id="consoleLog" class="bg-zinc-950 border border-zinc-800/90 rounded-xl p-3 font-mono text-[11px] leading-relaxed text-zinc-400 h-40 overflow-y-auto space-y-1">
+          <div><span class="text-zinc-600">[boot]</span> studio v1.4.0 ready.</div>
         </div>
       </div>
-    </form>
 
-    <!-- status & hasil -->
-    <div id="statusBox" class="hidden mt-6 p-4 rounded-xl bg-zinc-950 border border-zinc-800">
-      <div class="flex items-center gap-2.5 text-sm text-zinc-300" id="statusText">
-        <span class="material-icons-outlined animate-spin text-base">sync</span>
-        <span>memproses...</span>
+      <!-- session history -->
+      <div class="bg-zinc-900/70 border border-zinc-800/90 rounded-2xl p-4">
+        <div class="flex items-center justify-between mb-2">
+          <h2 class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">riwayat sesi</h2>
+          <button id="clearHistoryBtn" type="button" class="text-[10px] text-zinc-500 hover:text-zinc-300 transition">bersihkan</button>
+        </div>
+        <div id="historyList" class="space-y-2 max-h-44 overflow-y-auto pr-1">
+          <p id="historyEmpty" class="text-xs text-zinc-600 text-center py-3">belum ada aktivitas.</p>
+        </div>
       </div>
-      <div id="resultList" class="mt-3 space-y-2 hidden"></div>
-    </div>
+
+    </aside>
   </main>
 
   <script>
     const API_URL = 'http://127.0.0.1:3000';
     let currentMode = 'dl_video';
+    let totalTasks = 0;
+    let doneTasks = 0;
+    let localPreviewUrl = null;
+    const sessionHistory = [];
+    const bootTime = Date.now();
 
     const modeBtns = document.querySelectorAll('.mode-btn');
     const platformWrap = document.getElementById('platformWrap');
     const fpsWrap = document.getElementById('fpsWrap');
     const hdrModeWrap = document.getElementById('hdrModeWrap');
+    const compressWrap = document.getElementById('compressWrap');
+    const audioFormatWrap = document.getElementById('audioFormatWrap');
+    const audioBitrateWrap = document.getElementById('audioBitrateWrap');
+    const timeWrap = document.getElementById('timeWrap');
+    const gifFpsWrap = document.getElementById('gifFpsWrap');
+    const gifWidthWrap = document.getElementById('gifWidthWrap');
     const urlWrap = document.getElementById('urlWrap');
     const fileWrap = document.getElementById('fileWrap');
 
     const platformSelect = document.getElementById('platformSelect');
     const fpsSelect = document.getElementById('fpsSelect');
     const hdrModeSelect = document.getElementById('hdrModeSelect');
+    const compressSelect = document.getElementById('compressSelect');
+    const audioFormatSelect = document.getElementById('audioFormatSelect');
+    const audioBitrateSelect = document.getElementById('audioBitrateSelect');
+    const startInput = document.getElementById('startInput');
+    const durationInput = document.getElementById('durationInput');
+    const gifFpsInput = document.getElementById('gifFpsInput');
+    const gifWidthInput = document.getElementById('gifWidthInput');
     const urlInput = document.getElementById('urlInput');
+    const autoDetectBadge = document.getElementById('autoDetectBadge');
     const fileInput = document.getElementById('fileInput');
+    const dropZone = document.getElementById('dropZone');
+    const fileDropLabel = document.getElementById('fileDropLabel');
+    const fileDropSub = document.getElementById('fileDropSub');
+    const localPreviewWrap = document.getElementById('localPreviewWrap');
+    const localVideoPreview = document.getElementById('localVideoPreview');
+    const previewMetaName = document.getElementById('previewMetaName');
+    const previewMetaInfo = document.getElementById('previewMetaInfo');
+
     const taskForm = document.getElementById('taskForm');
+    const emptyState = document.getElementById('emptyState');
     const statusBox = document.getElementById('statusBox');
     const statusText = document.getElementById('statusText');
+    const progressWrap = document.getElementById('progressWrap');
+    const progressBar = document.getElementById('progressBar');
+    const progressPct = document.getElementById('progressPct');
+    const jobBadge = document.getElementById('jobBadge');
+    const outputPreviewWrap = document.getElementById('outputPreviewWrap');
     const resultList = document.getElementById('resultList');
+    const consoleLog = document.getElementById('consoleLog');
+    const historyList = document.getElementById('historyList');
+    const historyEmpty = document.getElementById('historyEmpty');
 
-    // cek health api localhost:3000
+    const localOnlyModes = ['patch_local', 'hdr_local', 'compress_local', 'audio_local', 'gif_local', 'trim_local'];
+
+    // ticking studio uptime
+    setInterval(() => {
+      const sec = Math.floor((Date.now() - bootTime) / 1000);
+      const h = String(Math.floor(sec / 3600)).padStart(2, '0');
+      const m = String(Math.floor((sec % 3600) / 60)).padStart(2, '0');
+      const s = String(sec % 60).padStart(2, '0');
+      document.getElementById('uptimeLabel').textContent = `${h}:${m}:${s}`;
+    }, 1000);
+
+    function logLine(tag, msg, color = 'text-zinc-400') {
+      const t = new Date().toLocaleTimeString('id-ID', { hour12: false });
+      const div = document.createElement('div');
+      div.innerHTML = `<span class="text-zinc-600">${t}</span> <span class="text-zinc-300">[${tag}]</span> <span class="${color}">${msg}</span>`;
+      consoleLog.appendChild(div);
+      consoleLog.scrollTop = consoleLog.scrollHeight;
+    }
+
+    document.getElementById('clearLogBtn').addEventListener('click', () => {
+      consoleLog.innerHTML = '<div><span class="text-zinc-600">[log]</span> console cleared.</div>';
+    });
+
     async function checkApiHealth() {
       const dot = document.getElementById('statusDot');
+      const ping = document.getElementById('statusPing');
       const lbl = document.getElementById('statusLabel');
+      dot.className = ping.className = 'w-2 h-2 rounded-full bg-amber-500';
+      ping.classList.add('dot-pulse', 'absolute');
+      lbl.textContent = 'checking :3000';
       try {
         const res = await fetch(`${API_URL}/health`);
         if (res.ok) {
-          dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
-          lbl.textContent = 'api :3000 online';
+          dot.className = 'relative inline-flex rounded-full h-2 w-2 bg-emerald-500';
+          ping.className = 'dot-pulse absolute inline-flex h-full w-full rounded-full bg-emerald-500';
+          lbl.textContent = ':3000 online';
+          logLine('api', 'connected to localhost:3000', 'text-emerald-400');
           return;
         }
       } catch {}
-      dot.className = 'w-2 h-2 rounded-full bg-red-500';
-      lbl.textContent = 'api :3000 offline';
+      dot.className = 'relative inline-flex rounded-full h-2 w-2 bg-red-500';
+      ping.className = 'absolute inline-flex h-full w-full rounded-full bg-red-500 opacity-30';
+      lbl.textContent = ':3000 offline';
+      logLine('api', 'server localhost:3000 unreachable', 'text-red-400');
     }
+    document.getElementById('recheckBtn').addEventListener('click', checkApiHealth);
     checkApiHealth();
 
+    // auto-detect platform from URL
+    function detectPlatform(url) {
+      const u = url.toLowerCase();
+      if (u.includes('tiktok.com')) return 'tiktok';
+      if (u.includes('instagram.com')) return 'instagram';
+      if (u.includes('x.com') || u.includes('twitter.com')) return 'x';
+      if (u.includes('facebook.com') || u.includes('fb.watch')) return 'facebook';
+      if (u.includes('threads.net')) return 'threads';
+      if (u.includes('youtube.com') || u.includes('youtu.be')) return 'youtube';
+      if (u.includes('mediafire.com') || u.includes('pixeldrain.com') || u.includes('sfile.')) return 'resolve';
+      return null;
+    }
+
+    urlInput.addEventListener('input', () => {
+      const found = detectPlatform(urlInput.value);
+      if (found) {
+        platformSelect.value = found;
+        autoDetectBadge.textContent = `detected: ${found}`;
+        autoDetectBadge.classList.remove('hidden');
+      } else {
+        autoDetectBadge.classList.add('hidden');
+      }
+    });
+
+    document.getElementById('pasteBtn').addEventListener('click', async () => {
+      try {
+        const text = await navigator.clipboard.readText();
+        urlInput.value = text.trim();
+        urlInput.dispatchEvent(new Event('input'));
+        logLine('ui', 'clipboard pasted');
+      } catch {
+        logLine('ui', 'gagal akses clipboard browser', 'text-amber-400');
+      }
+    });
+
+    // drag & drop + live video preview
+    dropZone.addEventListener('click', () => fileInput.click());
+    dropZone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropZone.classList.add('border-zinc-400', 'bg-zinc-900');
+    });
+    dropZone.addEventListener('dragleave', () => {
+      dropZone.classList.remove('border-zinc-400', 'bg-zinc-900');
+    });
+    dropZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropZone.classList.remove('border-zinc-400', 'bg-zinc-900');
+      if (e.dataTransfer.files.length) {
+        fileInput.files = e.dataTransfer.files;
+        updateFileLabel(e.dataTransfer.files[0]);
+      }
+    });
+    fileInput.addEventListener('change', () => {
+      if (fileInput.files[0]) updateFileLabel(fileInput.files[0]);
+    });
+
+    function updateFileLabel(file) {
+      const mb = (file.size / (1024 * 1024)).toFixed(2);
+      fileDropLabel.textContent = file.name;
+      fileDropSub.textContent = `${mb} MB • siap dirender`;
+      previewMetaName.textContent = file.name;
+      previewMetaInfo.textContent = `${mb} MB`;
+
+      if (localPreviewUrl) URL.revokeObjectURL(localPreviewUrl);
+      localPreviewUrl = URL.createObjectURL(file);
+      localVideoPreview.src = localPreviewUrl;
+      localPreviewWrap.classList.remove('hidden');
+      logLine('file', `loaded ${file.name} (${mb} MB)`);
+    }
+
+    // mode switch
     modeBtns.forEach((btn) => {
       btn.addEventListener('click', () => {
-        modeBtns.forEach((b) => {
-          b.classList.remove('active', 'border-zinc-700', 'bg-zinc-800');
-          b.classList.add('border-zinc-800', 'bg-zinc-950/60');
-        });
-        btn.classList.add('active', 'border-zinc-700', 'bg-zinc-800');
-        btn.classList.remove('border-zinc-800', 'bg-zinc-950/60');
+        modeBtns.forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
 
         currentMode = btn.dataset.mode;
-        const isLocal = currentMode === 'patch_local' || currentMode === 'hdr_local';
+        document.getElementById('statMode').textContent = currentMode;
+        const isLocal = localOnlyModes.includes(currentMode);
 
         urlWrap.classList.toggle('hidden', isLocal);
         fileWrap.classList.toggle('hidden', !isLocal);
         platformWrap.classList.toggle('hidden', isLocal || currentMode === 'yt_mp3');
         fpsWrap.classList.toggle('hidden', currentMode !== 'dl_patch' && currentMode !== 'patch_local');
         hdrModeWrap.classList.toggle('hidden', currentMode !== 'dl_hdr' && currentMode !== 'hdr_local');
+        compressWrap.classList.toggle('hidden', currentMode !== 'compress_local');
+        audioFormatWrap.classList.toggle('hidden', currentMode !== 'audio_local');
+        audioBitrateWrap.classList.toggle('hidden', currentMode !== 'audio_local');
+        timeWrap.classList.toggle('hidden', currentMode !== 'gif_local' && currentMode !== 'trim_local');
+        gifFpsWrap.classList.toggle('hidden', currentMode !== 'gif_local');
+        gifWidthWrap.classList.toggle('hidden', currentMode !== 'gif_local');
+        logLine('mode', `switched to ${currentMode}`);
       });
     });
 
+    function setProgress(pct) {
+      progressWrap.classList.remove('hidden');
+      progressBar.style.width = `${pct}%`;
+      progressPct.textContent = `${pct}%`;
+    }
+
+    function addHistory(label, url) {
+      historyEmpty.classList.add('hidden');
+      const time = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+      sessionHistory.unshift({ label, url, time });
+      const row = document.createElement('a');
+      row.href = url;
+      row.target = '_blank';
+      row.className = 'flex items-center justify-between gap-2 p-2.5 rounded-xl bg-zinc-950/70 border border-zinc-800/80 hover:border-zinc-600 text-xs transition';
+      row.innerHTML = `<span class="truncate text-zinc-300">${label}</span><span class="text-[10px] font-mono text-zinc-500 shrink-0">${time}</span>`;
+      historyList.prepend(row);
+    }
+
+    document.getElementById('clearHistoryBtn').addEventListener('click', () => {
+      sessionHistory.length = 0;
+      historyList.innerHTML = '';
+      historyList.appendChild(historyEmpty);
+      historyEmpty.classList.remove('hidden');
+    });
+
     async function pollJob(jobId) {
+      jobBadge.textContent = jobId.slice(0, 12);
+      setProgress(5);
+      logLine('job', `polling ${jobId}`);
       while (true) {
         await new Promise((r) => setTimeout(r, 1500));
         const res = await fetch(`${API_URL}/api/job/status/${jobId}`);
         const data = await res.json();
         if (!res.ok || !data.status) throw new Error(data.message || 'gagal cek status job');
 
+        const pct = typeof data.progress === 'number' ? data.progress : 0;
+        setProgress(pct);
+
         if (data.jobStatus === 'done' && data.result?.downloadUrl) {
+          setProgress(100);
+          logLine('ffmpeg', `render selesai (${data.result.fileName})`, 'text-emerald-400');
           return data.result;
         }
         if (data.jobStatus === 'error') {
           throw new Error(data.message || 'render ffmpeg gagal');
         }
-        statusText.innerHTML = `<span class="material-icons-outlined animate-spin text-base">sync</span><span>rendering ffmpeg (${data.progress || 0}%)...</span>`;
+        statusText.innerHTML = `<span class="material-icons-outlined animate-spin text-base">sync</span><span>rendering ffmpeg (${pct}%)...</span>`;
       }
     }
 
@@ -211,44 +632,78 @@
       form.append('videoFile', fileBlob, fileName);
 
       let endpoint = `${API_URL}/api/patch-video`;
+      let ext = 'mp4';
+
       if (currentMode === 'dl_patch' || currentMode === 'patch_local') {
+        endpoint = `${API_URL}/api/patch-video`;
         form.append('targetFps', fpsSelect.value);
-      } else {
+      } else if (currentMode === 'dl_hdr' || currentMode === 'hdr_local') {
         endpoint = `${API_URL}/api/convert-hdr`;
         form.append('mode', hdrModeSelect.value);
+      } else if (currentMode === 'compress_local') {
+        endpoint = `${API_URL}/api/compress-video`;
+        form.append('level', compressSelect.value);
+      } else if (currentMode === 'audio_local') {
+        endpoint = `${API_URL}/api/video-to-audio`;
+        form.append('format', audioFormatSelect.value);
+        form.append('bitrate', audioBitrateSelect.value);
+        ext = audioFormatSelect.value;
+      } else if (currentMode === 'gif_local') {
+        endpoint = `${API_URL}/api/video-to-gif`;
+        form.append('start', startInput.value);
+        form.append('duration', durationInput.value);
+        form.append('fps', gifFpsInput.value);
+        form.append('width', gifWidthInput.value);
+        ext = 'gif';
+      } else if (currentMode === 'trim_local') {
+        endpoint = `${API_URL}/api/trim-video`;
+        form.append('start', startInput.value);
+        form.append('duration', durationInput.value);
       }
 
+      logLine('upload', `POST ${endpoint.replace(API_URL, '')}`);
       const res = await fetch(endpoint, { method: 'POST', body: form });
       const data = await res.json();
       if (!res.ok || !data.status) throw new Error(data.message || 'gagal upload ke server');
 
-      return await pollJob(data.jobId);
+      const result = await pollJob(data.jobId);
+      return { ...result, ext };
     }
 
     taskForm.addEventListener('submit', async (e) => {
       e.preventDefault();
+      totalTasks++;
+      document.getElementById('statTotal').textContent = totalTasks;
+
+      emptyState.classList.add('hidden');
       statusBox.classList.remove('hidden');
+      progressWrap.classList.add('hidden');
+      outputPreviewWrap.classList.add('hidden');
+      outputPreviewWrap.innerHTML = '';
       resultList.classList.add('hidden');
       resultList.innerHTML = '';
+      jobBadge.textContent = 'running';
 
       try {
         let downloads = [];
 
-        if (currentMode === 'patch_local' || currentMode === 'hdr_local') {
+        if (localOnlyModes.includes(currentMode)) {
           const file = fileInput.files[0];
           if (!file) throw new Error('pilih file videonya dulu bre!');
           statusText.innerHTML = `<span class="material-icons-outlined animate-spin text-base">sync</span><span>mengunggah file ke ffmpeg lokal...</span>`;
           const rendered = await uploadAndRender(file, file.name);
-          downloads = [{ url: rendered.downloadUrl, quality: rendered.fileName, type: 'mp4' }];
+          downloads = [{ url: rendered.downloadUrl, quality: rendered.fileName, type: rendered.ext || 'mp4' }];
         } else if (currentMode === 'yt_mp3') {
           const targetUrl = urlInput.value.trim();
           if (!targetUrl) throw new Error('masukin link youtube dulu bre!');
           const mp3Url = `${API_URL}/api/youtube/mp3?url=${encodeURIComponent(targetUrl)}`;
           downloads = [{ url: mp3Url, quality: 'YouTube Audio 320kbps', type: 'mp3' }];
+          logLine('yt', 'direct mp3 stream ready', 'text-emerald-400');
         } else {
           const targetUrl = urlInput.value.trim();
           if (!targetUrl) throw new Error('masukin link-nya dulu bre!');
           statusText.innerHTML = `<span class="material-icons-outlined animate-spin text-base">sync</span><span>mengekstrak media dari ${platformSelect.value}...</span>`;
+          logLine('fetch', `GET /api/${platformSelect.value}`);
 
           const res = await fetch(`${API_URL}/api/${platformSelect.value}?url=${encodeURIComponent(targetUrl)}`);
           const data = await res.json();
@@ -256,6 +711,7 @@
 
           downloads = data.result?.downloads || (data.url ? [{ url: data.url, quality: 'Direct', type: 'mp4' }] : []);
           if (!downloads.length) throw new Error('link download gak ketemu di response');
+          logLine('fetch', `ditemukan ${downloads.length} opsi media`, 'text-emerald-400');
 
           if (currentMode === 'dl_patch' || currentMode === 'dl_hdr') {
             statusText.innerHTML = `<span class="material-icons-outlined animate-spin text-base">sync</span><span>mengunduh video sumber untuk dirender...</span>`;
@@ -269,24 +725,43 @@
           }
         }
 
+        doneTasks++;
+        document.getElementById('statDone').textContent = doneTasks;
+        jobBadge.textContent = 'done';
         statusText.innerHTML = `<span class="material-icons-outlined text-emerald-400 text-base">check_circle</span><span class="text-emerald-400">selesai! siap diunduh:</span>`;
         resultList.classList.remove('hidden');
 
+        // inline preview for first item if gif / png / mp4
+        const first = downloads[0];
+        const firstExt = (first?.type || 'mp4').toLowerCase();
+        if (first && (firstExt === 'gif' || firstExt === 'png' || firstExt === 'image')) {
+          outputPreviewWrap.innerHTML = `<img src="${first.url}" class="w-full max-h-56 object-contain bg-zinc-950" alt="preview" />`;
+          outputPreviewWrap.classList.remove('hidden');
+        } else if (first && firstExt === 'mp4') {
+          outputPreviewWrap.innerHTML = `<video src="${first.url}" controls class="w-full max-h-56 bg-black"></video>`;
+          outputPreviewWrap.classList.remove('hidden');
+        }
+
         downloads.forEach((item, idx) => {
           const ext = item.type === 'image' ? 'png' : (item.type || 'mp4');
+          const label = `${item.quality || 'media ' + (idx + 1)} (${ext})`;
           const a = document.createElement('a');
           a.href = item.url;
           a.target = '_blank';
           a.download = `kliptara_${idx + 1}.${ext}`;
-          a.className = 'flex items-center justify-between p-3 rounded-xl bg-zinc-900 border border-zinc-800 hover:border-zinc-700 text-xs transition';
+          a.className = 'flex items-center justify-between p-3 rounded-xl bg-zinc-950 border border-zinc-800 hover:border-zinc-500 text-xs transition';
           a.innerHTML = `
-            <span class="font-medium text-zinc-200 truncate pr-3">${item.quality || 'media ' + (idx + 1)} (${ext})</span>
-            <span class="flex items-center gap-1 text-zinc-400 shrink-0"><span class="material-icons-outlined text-sm">file_download</span>unduh</span>
+            <span class="font-medium text-zinc-200 truncate pr-3">${label}</span>
+            <span class="flex items-center gap-1 text-zinc-300 shrink-0"><span class="material-icons-outlined text-sm">file_download</span>unduh</span>
           `;
           resultList.appendChild(a);
+          if (idx === 0) addHistory(label, item.url);
         });
       } catch (err) {
+        jobBadge.textContent = 'error';
+        progressWrap.classList.add('hidden');
         statusText.innerHTML = `<span class="material-icons-outlined text-red-400 text-base">error_outline</span><span class="text-red-400">${err.message}</span>`;
+        logLine('error', err.message, 'text-red-400');
       }
     });
   </script>
