@@ -1,6 +1,6 @@
 {
   "name": "kliptara",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "multi-platform media downloader, 60/120fps patcher & kromalab hdr/sdr converter (cli + self-hosted local server)",
   "main": "src/server.js",
   "bin": {
